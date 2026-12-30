@@ -61,7 +61,8 @@ body.auth-locked #auth-gate{display:flex}.auth-card{width:100%;max-width:440px;t
 .food-dropdown-arrow{width:18px;height:18px;flex:0 0 18px;display:grid;place-items:center;color:#a77960;margin-right:1px;transition:transform .15s}
 .food-dropdown-arrow:before{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:rotate(45deg) translate(-1px,-1px)}
 .food-dropdown-trigger[aria-expanded="true"] .food-dropdown-arrow{transform:rotate(180deg)}
-.food-dropdown-options{padding:5px;margin-top:6px;border:1px solid #ecd8c8;border-radius:15px;background:#fffdfa;box-shadow:0 5px 17px #8d5d3514;max-height:220px;overflow-y:auto;overscroll-behavior:contain}
+.food-dropdown.is-open{z-index:20}.food-dropdown-options{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:21;padding:5px;margin:0;border:1px solid #ecd8c8;border-radius:15px;background:#fffdfa;box-shadow:0 5px 17px #8d5d3514;max-height:220px;overflow-y:auto;overscroll-behavior:contain}
+.food-dropdown-options.open-up{top:auto;bottom:calc(100% + 6px)}
 .food-dropdown-options[hidden]{display:none!important}
 .food-dropdown-option{display:flex;width:100%;min-height:41px;align-items:center;justify-content:space-between;gap:6px;text-align:left;border-radius:10px;padding:9px 10px;font-size:14px;color:var(--ink);line-height:1.35}
 .food-dropdown-option[aria-selected="true"]{background:#f5e2d4;color:#965e45;font-weight:650}
@@ -236,15 +237,32 @@ function setupFoodDropdown(select){
  trigger.setAttribute('aria-labelledby',label.id+' '+value.id);trigger.setAttribute('aria-haspopup','listbox');trigger.setAttribute('aria-controls',list.id);trigger.setAttribute('aria-expanded','false');
  list.setAttribute('aria-labelledby',label.id);
  trigger.append(value,arrow);wrap.append(trigger,list);select.after(wrap);select.hidden=true;select.tabIndex=-1;
- function close(){list.hidden=true;trigger.setAttribute('aria-expanded','false')}
+ function close(){list.hidden=true;wrap.classList.remove('is-open');list.classList.remove('open-up');trigger.setAttribute('aria-expanded','false')}
  function sync(){value.textContent=select.selectedOptions[0]?.textContent||'선택해 주세요';trigger.disabled=select.disabled;if(!list.hidden)renderOptions()}
  function choose(index){select.selectedIndex=index;close();select.dispatchEvent(new Event('change',{bubbles:true}));syncFoodDropdowns();trigger.focus()}
  function renderOptions(){list.replaceChildren();[...select.options].forEach((option,index)=>{const b=document.createElement('button');b.type='button';b.className='food-dropdown-option';b.setAttribute('role','option');b.setAttribute('aria-selected',String(option.selected));b.tabIndex=-1;b.disabled=option.disabled;const t=document.createElement('span');t.textContent=option.textContent;const mark=document.createElement('span');mark.className='option-tick';mark.setAttribute('aria-hidden','true');mark.textContent=option.selected?'✓':'';b.append(t,mark);b.addEventListener('click',()=>choose(index));list.append(b)})}
- function open(){closeFoodDropdowns(control);renderOptions();list.hidden=false;trigger.setAttribute('aria-expanded','true');const selected=list.querySelector('[aria-selected="true"]:not(:disabled)')||list.querySelector('button:not(:disabled)');if(selected){selected.focus({preventScroll:true});selected.scrollIntoView({block:'nearest'})}}
+ const modal=select.closest('.modal');
+ function positionList(){
+  if(list.hidden)return;
+  const anchor=trigger.getBoundingClientRect(),bounds=modal.getBoundingClientRect(),vv=window.visualViewport;
+  const top=Math.max(bounds.top,vv?.offsetTop||0),bottom=Math.min(bounds.bottom,vv?vv.offsetTop+vv.height:window.innerHeight);
+  if(anchor.bottom<=top||anchor.top>=bottom){close();return}
+  const below=Math.max(0,bottom-anchor.bottom-10),above=Math.max(0,anchor.top-top-10),desired=Math.min(220,list.scrollHeight+2);
+  const up=below<desired&&above>below;
+  list.classList.toggle('open-up',up);list.style.maxHeight=Math.max(44,Math.min(220,up?above:below))+'px';
+ }
+ function revealOption(option){
+  if(!option)return;option.focus({preventScroll:true});
+  const a=option.getBoundingClientRect(),b=list.getBoundingClientRect();
+  if(a.top<b.top+5)list.scrollTop-=b.top+5-a.top;
+  else if(a.bottom>b.bottom-5)list.scrollTop+=a.bottom-b.bottom+5;
+ }
+ function open(){closeFoodDropdowns(control);renderOptions();list.hidden=false;wrap.classList.add('is-open');trigger.setAttribute('aria-expanded','true');positionList();const selected=list.querySelector('[aria-selected="true"]:not(:disabled)')||list.querySelector('button:not(:disabled)');revealOption(selected)}
+ modal.addEventListener('scroll',positionList,{passive:true});window.addEventListener('resize',positionList);window.visualViewport?.addEventListener('resize',positionList);
  const control={close,sync};foodDropdowns.push(control);
  trigger.addEventListener('click',()=>list.hidden?open():close());
  trigger.addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();open()}});
- list.addEventListener('keydown',e=>{const options=[...list.querySelectorAll('button:not(:disabled)')],i=options.indexOf(document.activeElement);let next;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();trigger.focus();return}if(e.key==='Tab'){close();trigger.focus();return}if(e.key==='ArrowDown')next=options[Math.min(i+1,options.length-1)];else if(e.key==='ArrowUp')next=options[Math.max(i-1,0)];else if(e.key==='Home')next=options[0];else if(e.key==='End')next=options.at(-1);else return;e.preventDefault();next?.focus()});
+ list.addEventListener('keydown',e=>{const options=[...list.querySelectorAll('button:not(:disabled)')],i=options.indexOf(document.activeElement);let next;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();trigger.focus();return}if(e.key==='Tab'){close();trigger.focus();return}if(e.key==='ArrowDown')next=options[Math.min(i+1,options.length-1)];else if(e.key==='ArrowUp')next=options[Math.max(i-1,0)];else if(e.key==='Home')next=options[0];else if(e.key==='End')next=options.at(-1);else return;e.preventDefault();revealOption(next)});
  document.addEventListener('click',e=>{if(!wrap.contains(e.target))close()});
  wrap.addEventListener('focusout',e=>{if(e.relatedTarget&&!wrap.contains(e.relatedTarget))close()});
  select.addEventListener('change',sync);sync();
