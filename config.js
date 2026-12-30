@@ -2,10 +2,12 @@
 // 공개 웹 앱 설정값만 넣으세요. 서비스 계정 키나 관리자 비밀번호를 넣으면 안 됩니다.
 window.SWEET_TABLE_CONFIG = {
   firebase: {
-    apiKey: "",
-    authDomain: "",
-    projectId: "",
-    appId: ""
+    apiKey: "AIzaSyBhtnxa7gY3PjBPGDegKrm8S7XrbIbGgh8",
+    authDomain: "sweet-table-6b7f4.firebaseapp.com",
+    projectId: "sweet-table-6b7f4",
+    storageBucket: "sweet-table-6b7f4.firebasestorage.app",
+    messagingSenderId: "746196326374",
+    appId: "1:746196326374:web:d3a37e022374ea54d7a827"
   },
   supportEmail: "ashtree429@naver.com", // 공개 문의 이메일
   operatorName: "", // Google Play에 표시할 개발자/운영자 명칭
